@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prisma Strings — Manual</title>
+<style>
+  :root { --bg:#1e1e24; --panel:#2a2a33; --text:#eeeeee; --muted:#a0a0b0; --accent:#f0a030; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.6 "Segoe UI", system-ui, sans-serif; }
+  header { display:flex; gap:20px; align-items:center; padding:28px 32px; border-bottom:3px solid var(--accent); }
+  .logo { width:72px; height:72px; border:1px dashed #666; border-radius:12px; display:grid; place-items:center; color:#777; font-size:12px; }
+  h1 { margin:0; font-size:30px; } header p { margin:4px 0 0; color:var(--muted); }
+  main { max-width:1000px; margin:0 auto; padding:24px 20px 60px; }
+  nav { background:var(--panel); border-radius:10px; padding:14px 20px; margin-bottom:28px; }
+  nav ol { margin:6px 0 0; padding-left:20px; columns:2; } nav a { color:var(--accent); text-decoration:none; }
+  section { margin:42px 0; }
+  h2 { font-size:22px; margin:0 0 6px; } h2 span { color:var(--accent); margin-right:8px; }
+  img { width:100%; border-radius:10px; border:1px solid #3a3a45; display:block; margin:12px 0; }
+  .dica { background:#2f2a1f; border-left:4px solid var(--accent); padding:10px 14px; border-radius:6px; margin:10px 0; }
+  table { border-collapse:collapse; width:100%; background:var(--panel); border-radius:10px; overflow:hidden; }
+  td, th { padding:9px 14px; text-align:left; border-bottom:1px solid #3a3a45; } th { color:var(--accent); }
+  kbd { background:#3a3a45; border-radius:4px; padding:1px 7px; font-family:inherit; font-size:14px; }
+  footer { color:var(--muted); font-size:13px; text-align:center; padding:20px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">LOGO</div>
+  <div>
+    <h1>Prisma Strings</h1>
+    <p>Manual rápido da versão 0.1 — grave seu instrumento com timbre de amplificador, edite e estude.</p>
+  </div>
+</header>
+<main>
+  <nav><strong>Passo a passo</strong>
+    <ol>
+      <li><a href="#guia">O Guia</a></li><li><a href="#audio">Configurar o áudio</a></li>
+      <li><a href="#musica">Abrir a música</a></li><li><a href="#separar">Baixar e separar</a></li>
+      <li><a href="#amp">Amp e caixa</a></li><li><a href="#timbre">Ajustar o timbre</a></li>
+      <li><a href="#gravar">Gravar</a></li><li><a href="#zoom">Zoom</a></li>
+      <li><a href="#editar">Editar</a></li><li><a href="#metronomo">Metrônomo</a></li>
+      <li><a href="#exportar">Exportar</a></li><li><a href="#atalhos">Atalhos e problemas</a></li>
+    </ol>
+  </nav>
+
+  <section id="guia"><h2><span>1</span>O Guia</h2>
+    <p>Na primeira vez que você abre o programa, aparece o painel <b>Primeiros passos</b>. Ele mostra o próximo passo e marca ✓ sozinho em tudo que você já fez. Para abrir de novo, clique em <b>Guia</b>.</p>
+    <img src="gifs/01-guia.gif" alt="Painel Primeiros passos">
+    <div class="dica">Passe o mouse sobre qualquer botão: aparece uma dica explicando o que ele faz.</div>
+  </section>
+
+  <section id="audio"><h2><span>2</span>Configurar o áudio</h2>
+    <p>Clique em <b>Configurar áudio</b> e escolha:</p>
+    <ul><li>Tipo: <b>Windows Audio (Exclusive Mode)</b>;</li><li>Dispositivo: a sua interface (ex.: Scarlett);</li>
+      <li>Taxa: <b>48000 Hz</b> (a taxa em que os amps NAM são capturados);</li><li>Buffer: <b>128</b> (se estalar, suba para 256).</li></ul>
+    <img src="gifs/02-audio.gif" alt="Botão Configurar áudio">
+    <div class="dica">Desligue o botão <b>Direct</b> da interface: quem devolve o som com timbre para o seu fone é o programa. Com o Direct ligado você ouve o som dobrado e "oco".</div>
+  </section>
+
+  <section id="musica"><h2><span>3</span>Abrir a música</h2>
+    <p>Clique em <b>Abrir música</b> e escolha um arquivo (mp3, wav, flac). A onda aparece em azul e, em menos de um segundo, o programa descobre sozinho:</p>
+    <ul><li>o <b>andamento (BPM)</b> e as <b>batidas</b> — o metrônomo passa a seguir a música de verdade (<b>BPM auto</b>);</li>
+      <li>o <b>tom</b> da música e a <b>escala</b> sugerida para improvisar (ex.: <i>Tom: Mi menor · Pentatônica de Mi menor</i>), mostrados em laranja acima da onda.</li></ul>
+    <div class="dica">Em rock com <i>power chords</i> (sem terça), às vezes o programa mostra só a nota (ex.: <i>Tom: Mi</i>) — nesse caso a pentatônica menor é a escolha clássica.</div>
+    <img src="gifs/03-musica.gif" alt="Abrindo uma música">
+  </section>
+
+  <section id="separar"><h2><span>4</span>Baixar do YouTube e separar</h2>
+    <p><b>Baixar / Separar</b> abre o Separador de Músicas: cole o link do YouTube, baixe e tire o seu instrumento da música. Depois é só abrir o resultado em <b>Abrir música</b>.</p>
+    <img src="gifs/03b-separar.gif" alt="Botão Baixar / Separar">
+  </section>
+
+  <section id="amp"><h2><span>5</span>Escolher o amp e a caixa</h2>
+    <p><b>Amp (NAM)</b>: carregue uma captura de amplificador (arquivo <code>.nam</code>). Há milhares grátis em <b>tonehunt.org</b>. <b>Caixa (IR)</b>: carregue a caixa do amplificador (arquivo <code>.wav</code>).</p>
+    <img src="gifs/04-amp.gif" alt="Carregando amp e caixa">
+    <div class="dica">As caixinhas <b>Amp</b> e <b>Caixa</b> ligam e desligam cada parte. Útil para comparar ou para quem usa pedal próprio.</div>
+  </section>
+
+  <section id="timbre"><h2><span>6</span>Ajustar o timbre</h2>
+    <p>Seis botões, como num amplificador. Clique e arraste para cima/baixo; <b>duplo clique</b> volta ao zero.</p>
+    <table><tr><th>Botão</th><th>O que faz</th></tr>
+      <tr><td>Ganho</td><td>Quanto sinal entra no amp. Mais ganho = mais saturação e peso.</td></tr>
+      <tr><td>Graves</td><td>Corpo e peso.</td></tr><tr><td>Médios</td><td>Presença e "soco". Corte para um som mais escavado.</td></tr>
+      <tr><td>Agudos</td><td>Definição e ataque.</td></tr><tr><td>Brilho</td><td>O "ar" e o estalo das cordas.</td></tr>
+      <tr><td>Volume</td><td>Volume final do instrumento.</td></tr></table>
+    <img src="gifs/05-timbre.gif" alt="Girando os botões do timbre">
+  </section>
+
+  <section id="gravar"><h2><span>7</span>Gravar</h2>
+    <p>Clique em <b>Gravar</b> (ou tecla <kbd>R</kbd>) e toque. Você ouve com o timbre, mas o programa guarda o <b>som limpo</b> (laranja). Por isso dá para trocar de amp e ajustar os botões <b>depois</b>, sem tocar de novo.</p>
+    <img src="gifs/06-gravar.gif" alt="Gravando">
+    <div class="dica">Cada gravação também é salva sozinha em <b>Documentos › Prisma Strings › Gravacoes</b>.</div>
+  </section>
+
+  <section id="zoom"><h2><span>8</span>Zoom até a amostra</h2>
+    <p>Gire a <b>roda do mouse</b> sobre a onda para aproximar — até ver cada amostra, com precisão de milissegundo. <b>Shift + roda</b> rola para os lados. <b>Ver tudo</b> volta à música inteira.</p>
+    <img src="gifs/07-zoom.gif" alt="Zoom na onda">
+  </section>
+
+  <section id="editar"><h2><span>9</span>Editar</h2>
+    <p>Arraste sobre a onda para selecionar um trecho e clique em <b>Apagar trecho</b> (ou <kbd>Delete</kbd>). Errou? <b>Desfazer</b> (<kbd>Ctrl</kbd>+<kbd>Z</kbd>). Os botões <b>&lt; 1 ms</b> e <b>1 ms &gt;</b> adiantam ou atrasam a gravação para alinhar com a música.</p>
+    <img src="gifs/08-editar.gif" alt="Selecionando e apagando um trecho">
+  </section>
+
+  <section id="metronomo"><h2><span>10</span>Metrônomo e contagem</h2>
+    <p>O <b>Metrônomo</b> já vem ligado (desligue se não quiser — o programa lembra). Em <b>Contagem (bips)</b> escolha com <b>−</b> e <b>+</b> quantos bips tocar antes de começar a gravar (0 = nenhum), num som mais agudo — ótimo para música que já começa tocando.</p>
+    <img src="gifs/09-metronomo.gif" alt="Metrônomo e contagem">
+  </section>
+
+  <section id="exportar"><h2><span>11</span>Exportar</h2>
+    <p><b>Exportar mix</b> salva um WAV com a música + você com o timbre. <b>Salvar som limpo</b> salva só o seu instrumento sem timbre, para usar em outro programa.</p>
+    <img src="gifs/10-exportar.gif" alt="Exportar">
+  </section>
+
+  <section id="atalhos"><h2><span>12</span>Atalhos e problemas comuns</h2>
+    <table>
+      <tr><th>Tecla</th><th>Ação</th></tr>
+      <tr><td><kbd>Espaço</kbd></td><td>Tocar / parar</td></tr><tr><td><kbd>R</kbd></td><td>Gravar / parar gravação</td></tr>
+      <tr><td><kbd>Delete</kbd></td><td>Apagar o trecho selecionado</td></tr><tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>Desfazer</td></tr>
+      <tr><td><kbd>Home</kbd></td><td>Voltar ao início</td></tr><tr><td>Roda do mouse</td><td>Zoom &nbsp;·&nbsp; <kbd>Shift</kbd> + roda: rolar</td></tr>
+    </table>
+    <h3>Problemas comuns</h3>
+    <ul>
+      <li><b>Som "oco" ou dobrado enquanto toca:</b> desligue o botão Direct da interface.</li>
+      <li><b>Estalos:</b> aumente o buffer em Configurar áudio (128 → 256).</li>
+      <li><b>Aviso laranja sobre kHz:</b> o amp foi capturado numa taxa diferente; mude a taxa em Configurar áudio para a indicada.</li>
+      <li><b>Barra "Entrada" parada:</b> confira se a Entrada (1 ou 2) é onde o instrumento está ligado.</li>
+      <li><b>Barra vermelha / gravação distorcida:</b> abaixe o ganho na própria interface. O ideal é ficar entre −12 e −6 dB.</li>
+    </ul>
+  </section>
+</main>
+<footer>Prisma Strings — projeto open source para músicos de corda. Imagens geradas automaticamente a partir do próprio programa.</footer>
+</body>
+</html>

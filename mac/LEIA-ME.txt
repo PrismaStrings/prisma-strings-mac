@@ -1,0 +1,21 @@
+PRISMA STRINGS PARA MAC  -  como instalar e abrir
+
+Precisa de um Mac com chip Apple (M1, M2, M3, M4...) e macOS 12 ou mais novo.
+
+1) Arraste "Prisma Strings" para a pasta "Applications" (Aplicativos).
+
+2) A PRIMEIRA vez, o Mac vai reclamar ("nao pode ser aberto" / "nao foi possivel verificar").
+   Isso acontece porque o programa e gratis e nao paga a assinatura da Apple. Ele e seguro.
+   Faca assim (so uma vez):
+     - Tente abrir o Prisma Strings (vai aparecer o aviso). Feche o aviso.
+     - Abra  Ajustes do Sistema > Privacidade e Seguranca.
+     - Role ate o fim: aparece "Prisma Strings foi bloqueado". Clique em  "Abrir Mesmo Assim"
+       e digite sua senha.
+   Se aparecer "o app esta danificado", abra o Terminal e cole:
+     xattr -cr "/Applications/Prisma Strings.app"
+   Depois abra de novo.
+
+3) Quando pedir acesso ao MICROFONE / entrada de audio, clique em Permitir
+   (e assim que o Prisma ouve o seu instrumento pela interface de audio).
+
+Problemas? Escreva para sos@prismastrings.com contando o modelo do Mac e o que apareceu.

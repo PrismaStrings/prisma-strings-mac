@@ -1,0 +1,97 @@
+name: Prisma Strings para Mac
+
+# Compila o programa no macOS (chip Apple), monta o .app com o Python e a IA dentro e gera o .dmg.
+# Rodar na mao: aba Actions > "Prisma Strings para Mac" > Run workflow.
+# Publicar versao: criar a tag (ex.: v0.3.3) -> o .dmg sobe sozinho na Release.
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  mac:
+    runs-on: macos-14          # Apple Silicon (arm64)
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Baixar JUCE e o motor do NAM (versoes fixas)
+        run: |
+          git clone --depth 1 --branch 9.0.6 https://github.com/juce-framework/JUCE.git libs/JUCE
+          git clone https://github.com/sdatkinson/NeuralAmpModelerCore.git libs/NeuralAmpModelerCore
+          git -C libs/NeuralAmpModelerCore checkout d3189ed482ded880c128bf312941266c4fa5ceec
+          git -C libs/NeuralAmpModelerCore submodule update --init --recursive
+
+      - name: Compilar o programa
+        run: |
+          cmake -S . -B build -G Xcode -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --config Release -j 4
+          ls build/PrismaStrings_artefacts/Release
+
+      - name: Python portatil + IA
+        run: |
+          mkdir -p work && cd work
+          gh release download --repo astral-sh/python-build-standalone --pattern 'cpython-3.12.*-aarch64-apple-darwin-install_only.tar.gz' --clobber
+          tar xzf cpython-3.12.*-aarch64-apple-darwin-install_only.tar.gz     # cria work/python
+          python/bin/python3 --version
+          python/bin/python3 -m pip install --no-cache-dir -r ../mac/requirements-mac.txt
+          # modelo da IA (fica dentro do app, funciona sem internet)
+          mkdir -p ia
+          HF_HOME="$PWD/ia" TORCH_HOME="$PWD/ia/torch" python/bin/python3 -c "from demucs.pretrained import get_model; get_model('htdemucs_6s'); print('modelo ok')"
+          find ia -maxdepth 3 | head -20
+          # teste: o ffmpeg do pacote sabe mudar o tom (rubberband)?
+          python/bin/python3 -c "import imageio_ffmpeg,subprocess; e=imageio_ffmpeg.get_ffmpeg_exe(); print(e); o=subprocess.run([e,'-hide_banner','-filters'],capture_output=True,text=True).stdout; print('rubberband:', 'rubberband' in o)"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Montar o .app
+        run: |
+          APP="dist/Prisma Strings.app"
+          mkdir -p dist
+          cp -R "build/PrismaStrings_artefacts/Release/Prisma Strings.app" "$APP"
+          RES="$APP/Contents/Resources"
+          mkdir -p "$RES/separador"
+          cp separador/*.py "$RES/separador/"
+          cp -R work/python "$RES/separador/python"
+          cp -R work/ia "$RES/separador/ia"
+          cp -R timbres "$RES/timbres"
+          find "$RES" -name "__pycache__" -type d -prune -exec rm -rf {} + || true
+          find "$RES/separador/python" -type d \( -name tests -o -name test \) -prune -exec rm -rf {} + || true
+          du -sh "$APP"
+
+      - name: Assinar (assinatura local, sem Apple Developer)
+        run: |
+          APP="dist/Prisma Strings.app"
+          # todo binario/biblioteca dentro do app precisa de assinatura, senao o Mac de chip Apple recusa abrir
+          find "$APP" -type f \( -name "*.so" -o -name "*.dylib" -o -perm -u+x \) -print0 | while IFS= read -r -d '' f; do
+            if file "$f" | grep -q "Mach-O"; then codesign --force --sign - "$f" || true; fi
+          done
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --deep --strict --verbose=2 "$APP" || true
+
+      - name: Criar o .dmg
+        run: |
+          mkdir -p dmg
+          cp -R "dist/Prisma Strings.app" dmg/
+          ln -s /Applications dmg/Applications
+          cp mac/LEIA-ME.txt "dmg/LEIA-ME - como abrir.txt"
+          hdiutil create -volname "Prisma Strings" -srcfolder dmg -ov -format UDZO PrismaStrings-Mac.dmg
+          ls -lh PrismaStrings-Mac.dmg
+          shasum -a 256 PrismaStrings-Mac.dmg | tee PrismaStrings-Mac.dmg.sha256
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PrismaStrings-Mac
+          path: |
+            PrismaStrings-Mac.dmg
+            PrismaStrings-Mac.dmg.sha256
+
+      - name: Publicar na Release (so quando e uma tag vX.Y.Z)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: PrismaStrings-Mac.dmg
+          body_path: mac/NOTAS-DA-VERSAO.md

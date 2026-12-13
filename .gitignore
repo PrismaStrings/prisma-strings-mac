@@ -1,0 +1,12 @@
+build/
+dist/
+libs/
+installer/
+tools/__pycache__/
+**/__pycache__/
+docs/frames/
+docs/gifs/
+*.old*.exe
+tools/
+lang/_GUIA_TRADUCAO.md
+lang/_chaves_pt.txt
