@@ -244,7 +244,7 @@ void SeparatorPanel::choose()
     chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                           [this] (const juce::FileChooser& fc)
                           {
-                              if (fc.getResult().existsAsFile()) { resultado = {}; setFile (fc.getResult()); }
+                              if (fc.getResult().existsAsFile()) { resultado = juce::File(); setFile (fc.getResult()); }
                           });
 }
 
@@ -297,7 +297,7 @@ void SeparatorPanel::handleLine (const juce::String& line)
     else if (tipo == "PROG") { progress = v.getIntValue() / 100.0; repaint (barArea); }
     else if (tipo == "BAIXADO")
     {
-        resultado = {};
+        resultado = juce::File();
         edtUrl.clear();
         arquivo = juce::File (v);
         lblArq.setText (arquivo.getFileName(), juce::dontSendNotification);

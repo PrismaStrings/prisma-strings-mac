@@ -276,7 +276,7 @@ void MedleyPanel::build()
     req.replaceWithText (juce::JSON::toString (juce::var (o)));
 
     gotError = false;
-    resultado = {};
+    resultado = juce::File();
     progress = 0.0;
     lblStatus.setColour (juce::Label::textColourId, kText);
     lblStatus.setText (TRANS ("Comecando..."), juce::dontSendNotification);
