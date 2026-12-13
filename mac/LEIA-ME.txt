@@ -1,6 +1,6 @@
 PRISMA STRINGS PARA MAC  -  como instalar e abrir
 
-Precisa de um Mac com chip Apple (M1, M2, M3, M4...) e macOS 12 ou mais novo.
+Precisa de um Mac M1, M2, M3, M4 ou mais novo e macOS 12 ou mais novo.
 
 1) Arraste "Prisma Strings" para a pasta "Applications" (Aplicativos).
 
