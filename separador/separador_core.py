@@ -218,6 +218,21 @@ TONS_ARQ = {-1: "meio tom abaixo", -2: "1 tom abaixo", -3: "1 tom e meio abaixo"
             1: "meio tom acima", 2: "1 tom acima"}
 
 
+def _ffmpeg_tem_rubberband():
+    """O ffmpeg do Mac vem sem o filtro rubberband; o do Windows vem com ele."""
+    r = subprocess.run([_ffmpeg(), "-hide_banner", "-filters"], capture_output=True, text=True,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    return "rubberband" in r.stdout
+
+
+def _mudar_tom_pedalboard(origem, destino, semitons):
+    """Mesmo Rubber Band, pela biblioteca pedalboard (usada quando o ffmpeg nao tem o filtro)."""
+    from pedalboard import time_stretch
+    audio, sr = sf.read(origem, dtype="float32", always_2d=True)
+    saida = time_stretch(audio.T, sr, stretch_factor=1.0, pitch_shift_in_semitones=float(semitons), high_quality=True)
+    sf.write(destino, saida.T, sr, subtype="PCM_24")
+
+
 def mudar_tom(src, files, semitons, log):
     """Muda o tom de todas as faixas (sem mudar a velocidade) com o Rubber Band. Guarda o resultado."""
     if not semitons:
@@ -230,9 +245,12 @@ def mudar_tom(src, files, semitons, log):
     ratio = 2 ** (semitons / 12)
     for i, s in enumerate(ORDEM):
         log(f"Mudando o tom ({TONS.get(semitons, semitons)}): {PT[s]} ({i+1}/6)...")
-        subprocess.run([_ffmpeg(), "-y", "-i", files[s], "-af", f"rubberband=pitch={ratio:.8f}:pitchq=quality",
-                        "-c:a", "pcm_s24le", novos[s]], capture_output=True, check=True,
-                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        if _ffmpeg_tem_rubberband():
+            subprocess.run([_ffmpeg(), "-y", "-i", files[s], "-af", f"rubberband=pitch={ratio:.8f}:pitchq=quality",
+                            "-c:a", "pcm_s24le", novos[s]], capture_output=True, check=True,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        else:
+            _mudar_tom_pedalboard(files[s], novos[s], semitons)
     return novos
 
 

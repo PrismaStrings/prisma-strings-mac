@@ -2,11 +2,9 @@ name: Prisma Strings para Mac
 
 # Compila o programa no macOS (chip Apple), monta o .app com o Python e a IA dentro e gera o .dmg.
 # Rodar na mao: aba Actions > "Prisma Strings para Mac" > Run workflow.
-# Publicar versao: criar a tag (ex.: v0.3.3) -> o .dmg sobe sozinho na Release.
+# Publicar versao: o .dmg fica em uma Release RASCUNHO; publicar o rascunho quando estiver conferido.
 on:
   workflow_dispatch:
-  push:
-    tags: ['v*']
 
 permissions:
   contents: write
@@ -72,6 +70,23 @@ jobs:
           codesign --force --deep --sign - "$APP"
           codesign --verify --deep --strict --verbose=2 "$APP" || true
 
+      - name: Testar o programa no Mac (separar, mudar o tom, abrir a tela)
+        timeout-minutes: 25
+        run: |
+          mkdir -p /tmp/t
+          cp -R "dist/Prisma Strings.app" /tmp/t/
+          APP="/tmp/t/Prisma Strings.app"; S="$APP/Contents/Resources/separador"; PY="$S/python/bin/python3"
+          export PYTHONDONTWRITEBYTECODE=1
+          "$PY" -c "import numpy as np,soundfile as sf; t=np.arange(44100*8)/44100; x=0.3*np.sin(2*np.pi*110*t)+0.2*np.sin(2*np.pi*440*t); sf.write('/tmp/t/teste.wav',np.stack([x,x],1),44100)"
+          "$PY" "$S/separador_cli.py" separar /tmp/t/teste.wav tudo 2 0 0 prisma 2>&1 | tee /tmp/t/sep.log
+          grep -q '^FIM ' /tmp/t/sep.log
+          "$APP/Contents/MacOS/Prisma Strings" --snap /tmp/t/teste.wav /tmp/t/tela.png 8 &
+          PID=$!
+          for i in $(seq 1 120); do [ -s /tmp/t/tela.png ] && break; sleep 1; done
+          sleep 3; kill $PID 2>/dev/null || true
+          test -s /tmp/t/tela.png
+          cp /tmp/t/tela.png tela-mac.png
+
       - name: Criar o .dmg
         run: |
           mkdir -p dmg
@@ -84,14 +99,14 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: PrismaStrings-Mac
-          path: |
-            PrismaStrings-Mac.dmg
-            PrismaStrings-Mac.dmg.sha256
+          name: tela-mac
+          path: tela-mac.png
 
-      - name: Publicar na Release (so quando e uma tag vX.Y.Z)
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: PrismaStrings-Mac.dmg
-          body_path: mac/NOTAS-DA-VERSAO.md
+      - name: Deixar a versao como RASCUNHO na Release (publicar e um passo a parte)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="v$(sed -n 's/^  VERSION \([0-9.]*\))$/\1/p' CMakeLists.txt | tr -d '\r')"
+          if [ "$(gh release view "$V" --json isDraft -q .isDraft 2>/dev/null)" = "false" ]; then echo "$V ja publicada: nao mexo"; exit 0; fi
+          gh release delete "$V" --yes 2>/dev/null || true
+          gh release create "$V" PrismaStrings-Mac.dmg --draft --target "$GITHUB_SHA" --title "Prisma Strings ${V#v} para Mac (versao de teste)" --notes-file mac/NOTAS-DA-VERSAO.md
