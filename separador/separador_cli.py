@@ -2,6 +2,7 @@
 
 Uso:
   python separador_cli.py baixar <link>
+  python separador_cli.py so_baixar <link>      (so a musica, em MP3, sem separar)
   python separador_cli.py ja_separada <arquivo>
   python separador_cli.py separar <arquivo> <acao> <semitons> <metronomo 0|1> <contagem> <prisma|reaper>
      acao: tudo | bass | drums | guitar | vocals
@@ -39,6 +40,10 @@ def main(a):
     log = lambda t: diz("MSG", t)
     if a[0] == "baixar":
         diz("BAIXADO", core.baixar_youtube(a[1], log, lambda v: diz("PROG", v)))
+        return
+    if a[0] == "so_baixar":
+        mp3 = core.para_mp3(core.baixar_youtube(a[1], log, lambda v: diz("PROG", v)), log)
+        diz("BAIXADO", mp3)
         return
     if a[0] == "ja_separada":
         diz("FIM", "1" if core.ja_separada(a[1]) else "0")

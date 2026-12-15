@@ -141,10 +141,11 @@ SeparatorPanel::SeparatorPanel()
     tglPrisma.setToggleState (true, juce::dontSendNotification);
     tglPrisma.onClick = tglReaper.onClick = [this] { updateTexts(); };
 
-    for (auto* b : { &btnEscolher, &btnBaixar, &btnTudo, &btnBaixo, &btnBateria, &btnGuitarra, &btnVoz, &btnAbrir, &btnPasta, &btnFechar })
+    for (auto* b : { &btnEscolher, &btnBaixar, &btnSoBaixar, &btnTudo, &btnBaixo, &btnBateria, &btnGuitarra, &btnVoz, &btnAbrir, &btnPasta, &btnFechar })
         addAndMakeVisible (b);
     colorir (btnEscolher, 0xffff9100);
     colorir (btnBaixar, 0xffff1744);
+    colorir (btnSoBaixar, 0xff00b0ff);
     colorir (btnTudo, 0xffff2bd6);
     colorir (btnBaixo, palette::forInstrument ("baixo").getARGB());
     colorir (btnBateria, palette::forInstrument ("bateria").getARGB());
@@ -156,6 +157,9 @@ SeparatorPanel::SeparatorPanel()
 
     btnEscolher.onClick = [this] { choose(); };
     btnBaixar.onClick = [this] { download(); };
+    btnSoBaixar.onClick = [this] { download (true); };
+    btnBaixar.setTooltip (TRANS ("Baixa a musica do link para separar aqui embaixo."));
+    btnSoBaixar.setTooltip (TRANS ("So baixa a musica em MP3, sem separar e sem bip. Fica na pasta Downloads > Musicas do YouTube."));
     btnTudo.onClick = [this] { separate ("tudo"); };
     btnBaixo.onClick = [this] { separate ("bass"); };
     btnBateria.onClick = [this] { separate ("drums"); };
@@ -166,6 +170,7 @@ SeparatorPanel::SeparatorPanel()
     btnAbrir.onClick = [this]
     {
         if (! resultado.existsAsFile()) return;
+        if (resultado.hasFileExtension ("mp3")) { resultado.startAsProcess(); return; }   // so baixou: toca no player do computador
         if (toPrisma() && ! resultado.hasFileExtension ("rpp") && onOpenInPrisma) { onOpenInPrisma (resultado); closePanel(); }
         else resultado.startAsProcess();
     };
@@ -226,6 +231,7 @@ void SeparatorPanel::setBusy (bool b)
         c->setEnabled (! b && tem);
     btnEscolher.setEnabled (! b);
     btnBaixar.setEnabled (! b);
+    btnSoBaixar.setEnabled (! b);
     edtUrl.setEnabled (! b);
     cmbTom.setEnabled (! b);
     tglPrisma.setEnabled (! b);
@@ -248,7 +254,7 @@ void SeparatorPanel::choose()
                           });
 }
 
-void SeparatorPanel::download()
+void SeparatorPanel::download (bool soMusica)
 {
     const auto url = edtUrl.getText().trim();
     if (! url.startsWith ("http"))
@@ -256,7 +262,7 @@ void SeparatorPanel::download()
         lblStatus.setText (TRANS ("Cole o link do YouTube no campo (comecando com https://)."), juce::dontSendNotification);
         return;
     }
-    run ({ "baixar", url }, "baixar");
+    run ({ soMusica ? "so_baixar" : "baixar", url }, soMusica ? "so_baixar" : "baixar");
 }
 
 void SeparatorPanel::separate (const juce::String& acao)
@@ -283,7 +289,7 @@ void SeparatorPanel::run (const juce::StringArray& a, const juce::String& kind)
     gotError = false;
     progress = 0.0;
     lblStatus.setColour (juce::Label::textColourId, kText);
-    lblStatus.setText (kind == "baixar" ? TRANS ("Buscando o video...") : TRANS ("Comecando..."), juce::dontSendNotification);
+    lblStatus.setText (kind != "separar" ? TRANS ("Buscando o video...") : TRANS ("Comecando..."), juce::dontSendNotification);
     worker = std::make_unique<Worker> (*this, args);
     worker->startThread();
     setBusy (true);
@@ -323,11 +329,21 @@ void SeparatorPanel::finished (bool ok)
         if (! gotError)
         {
             lblStatus.setColour (juce::Label::textColourId, juce::Colour (0xffff5252));
-            lblStatus.setText (jobKind == "baixar" ? TRANS ("Nao consegui baixar esse link.") : TRANS ("Nao consegui separar essa musica."), juce::dontSendNotification);
+            lblStatus.setText (jobKind != "separar" ? TRANS ("Nao consegui baixar esse link.") : TRANS ("Nao consegui separar essa musica."), juce::dontSendNotification);
         }
         return;
     }
     lblStatus.setColour (juce::Label::textColourId, juce::Colour (0xff00e676));
+    if (jobKind == "so_baixar")
+    {
+        // so a musica: mostra onde ficou e abre a pasta com o arquivo marcado
+        resultado = arquivo;
+        lblStatus.setText (TRANS ("Pronto! MP3 salvo em Downloads > Musicas do YouTube."), juce::dontSendNotification);
+        lblStatus.setTooltip (arquivo.getFullPathName());
+        setBusy (false);
+        if (arquivo.existsAsFile()) arquivo.revealToUser();
+        return;
+    }
     if (jobKind == "baixar")
     {
         lblStatus.setText (TRANS ("Baixado! Agora escolha o que fazer com a musica."), juce::dontSendNotification);
@@ -412,8 +428,10 @@ void SeparatorPanel::resized()
     rowUrl = r.removeFromTop (52);
     {
         auto x = rowUrl.reduced (10, 9);
-        lblUrl.setBounds (x.removeFromLeft (140));
-        btnBaixar.setBounds (x.removeFromRight (110));
+        lblUrl.setBounds (x.removeFromLeft (130));
+        btnSoBaixar.setBounds (x.removeFromRight (150));
+        x.removeFromRight (6);
+        btnBaixar.setBounds (x.removeFromRight (90));
         x.removeFromRight (8);
         edtUrl.setBounds (x.reduced (0, 2));
     }

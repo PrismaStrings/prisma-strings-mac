@@ -462,3 +462,10 @@ countries: jp
 "O que mudou" = "変更点"
 "Achou um defeito? Fale com a gente" = "不具合を見つけた？ご連絡ください"
 "Abre o seu e-mail para escrever para sos@prismastrings.com" = "メールを開いて sos@prismastrings.com 宛てに書きます"
+
+"So baixar (MP3)" = "ダウンロードのみ (MP3)"
+"Baixa a musica do link para separar aqui embaixo." = "リンクから曲をダウンロードして、下で分離します。"
+"So baixa a musica em MP3, sem separar e sem bip. Fica na pasta Downloads > Musicas do YouTube." = "曲を MP3 でダウンロードするだけ。分離もビープ音もなし。ダウンロード > Musicas do YouTube に保存されます。"
+"Pronto! MP3 salvo em Downloads > Musicas do YouTube." = "完了！MP3 を ダウンロード > Musicas do YouTube に保存しました。"
+"Convertendo para MP3..." = "MP3 に変換中..."
+"O YouTube recusou, tentando de outro jeito (%1)..." = "YouTube に拒否されました。別の方法で再試行中 (%1)..."

@@ -462,3 +462,10 @@ countries: cn sg
 "O que mudou" = "更新内容"
 "Achou um defeito? Fale com a gente" = "发现问题？联系我们"
 "Abre o seu e-mail para escrever para sos@prismastrings.com" = "打开你的邮箱，写信到 sos@prismastrings.com"
+
+"So baixar (MP3)" = "仅下载 (MP3)"
+"Baixa a musica do link para separar aqui embaixo." = "从链接下载歌曲，以便在下方分离。"
+"So baixa a musica em MP3, sem separar e sem bip. Fica na pasta Downloads > Musicas do YouTube." = "只把歌曲下载为 MP3，不分离、没有提示音。保存在 下载 > Musicas do YouTube。"
+"Pronto! MP3 salvo em Downloads > Musicas do YouTube." = "完成！MP3 已保存到 下载 > Musicas do YouTube。"
+"Convertendo para MP3..." = "正在转换为 MP3..."
+"O YouTube recusou, tentando de outro jeito (%1)..." = "YouTube 拒绝了，正在换一种方式重试 (%1)..."

@@ -462,3 +462,10 @@ countries: es mx ar co cl pe uy
 "O que mudou" = "Novedades"
 "Achou um defeito? Fale com a gente" = "¿Encontraste un error? Escríbenos"
 "Abre o seu e-mail para escrever para sos@prismastrings.com" = "Abre tu correo para escribir a sos@prismastrings.com"
+
+"So baixar (MP3)" = "Solo descargar (MP3)"
+"Baixa a musica do link para separar aqui embaixo." = "Descarga la canción del enlace para separarla aquí abajo."
+"So baixa a musica em MP3, sem separar e sem bip. Fica na pasta Downloads > Musicas do YouTube." = "Solo descarga la canción en MP3, sin separar y sin pitidos. Queda en la carpeta Descargas > Musicas do YouTube."
+"Pronto! MP3 salvo em Downloads > Musicas do YouTube." = "¡Listo! MP3 guardado en Descargas > Musicas do YouTube."
+"Convertendo para MP3..." = "Convirtiendo a MP3..."
+"O YouTube recusou, tentando de outro jeito (%1)..." = "YouTube lo rechazó, intentando de otra forma (%1)..."

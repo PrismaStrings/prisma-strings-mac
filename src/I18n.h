@@ -112,6 +112,7 @@ inline juce::String fromPython (const juce::String& line)
     if (auto t = juce::translate (line); t != line) return t;
     static const char* models[] = {
         "Baixando: %1",
+        "O YouTube recusou, tentando de outro jeito (%1)...",
         "Baixado (%1, %2 kbps)",
         "Separando %1 min de audio... (cerca de 1 minuto)",
         "Mudando o tom (%1): %2 (%3)...",

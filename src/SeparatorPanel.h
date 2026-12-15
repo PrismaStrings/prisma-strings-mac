@@ -30,7 +30,7 @@ private:
     static bool alreadySeparated (const juce::File& src);
 
     void choose();
-    void download();
+    void download (bool soMusica = false);
     void separate (const juce::String& acao);
     void run (const juce::StringArray& args, const juce::String& kind);
     void handleLine (const juce::String& line);
@@ -52,7 +52,7 @@ private:
     juce::ComboBox cmbTom;
     juce::Slider sldCont;
     juce::ToggleButton tglMetro { TRANS ("Metronomo") }, tglPrisma { TRANS ("Aqui no Prisma") }, tglReaper { "Reaper" };
-    juce::TextButton btnEscolher { TRANS ("Escolher musica...") }, btnBaixar { TRANS ("Baixar") },
+    juce::TextButton btnEscolher { TRANS ("Escolher musica...") }, btnBaixar { TRANS ("Baixar") }, btnSoBaixar { TRANS ("So baixar (MP3)") },
         btnTudo, btnBaixo { TRANS ("Tirar so o BAIXO") }, btnBateria { TRANS ("Tirar so a BATERIA") },
         btnGuitarra { TRANS ("Tirar so a GUITARRA") }, btnVoz { TRANS ("Tirar so a VOZ") },
         btnAbrir { TRANS ("Abrir resultado") }, btnPasta { TRANS ("Abrir pasta") }, btnFechar { "X" };

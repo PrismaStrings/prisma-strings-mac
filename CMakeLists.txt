@@ -34,7 +34,7 @@ juce_add_gui_app(PrismaStrings
   BUNDLE_ID "com.prismastrings.app"
   MICROPHONE_PERMISSION_ENABLED TRUE
   MICROPHONE_PERMISSION_TEXT "O Prisma Strings precisa do microfone/interface de audio para gravar e afinar o seu instrumento."
-  VERSION 0.3.3)
+  VERSION 0.3.4)
 
 target_sources(PrismaStrings PRIVATE
   src/Main.cpp

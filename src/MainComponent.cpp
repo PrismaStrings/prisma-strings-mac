@@ -630,7 +630,10 @@ void MainComponent::autosaveDI()
 
 void MainComponent::exportMix()
 {
-    auto def = appFolder ("Exportados").getChildFile ((engine.backingName.isNotEmpty() ? engine.backingName : juce::String ("mix")) + " - com meu instrumento.wav");
+    // sem gravacao, sai so a musica (com as faixas como estao no mixer): sem o "com meu instrumento" no nome
+    const bool temGravacao = ! engine.getTake().empty();
+    auto def = appFolder ("Exportados").getChildFile ((engine.backingName.isNotEmpty() ? engine.backingName : juce::String ("mix"))
+                                                      + (temGravacao ? " - com meu instrumento.wav" : ".wav"));
     chooser = std::make_unique<juce::FileChooser> (TRANS ("Exportar mix"), def, "*.wav");
     chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
         [this] (const juce::FileChooser& fc)

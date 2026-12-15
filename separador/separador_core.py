@@ -94,14 +94,50 @@ def baixar_youtube(url, log, prog):
         "ffmpeg_location": imageio_ffmpeg.get_ffmpeg_exe(),
     }
     log("Buscando o video...")
-    with yt_dlp.YoutubeDL(opts) as y:
-        info = y.extract_info(url, download=False)
-        log(f"Baixando: {info.get('title', '')}")
-        info = y.extract_info(url, download=True)
-        p = y.prepare_filename(info)
+    # O YouTube as vezes recusa (HTTP 403) um caminho de download. Entao tenta de novo, sozinho,
+    # limpando o cache e pedindo o audio como outros "aparelhos" (clientes do YouTube).
+    tentativas = [None, ["tv_embedded"], ["android_vr"], None]
+    primeiro_erro = None
+    for n, clientes in enumerate(tentativas):
+        o = dict(opts)
+        if clientes:
+            o["extractor_args"] = {"youtube": {"player_client": clientes}}
+        try:
+            with yt_dlp.YoutubeDL(o) as y:
+                if n:
+                    y.cache.remove()
+                info = y.extract_info(url, download=False)
+                log(f"Baixando: {info.get('title', '')}")
+                info = y.extract_info(url, download=True)
+                p = y.prepare_filename(info)
+            break
+        except yt_dlp.utils.DownloadError as e:
+            texto = str(e)
+            recusou = "403" in texto or "Forbidden" in texto or "fragment" in texto.lower()
+            if n == 0 and not recusou:
+                raise                      # link errado, video privado... nao adianta tentar de novo
+            primeiro_erro = primeiro_erro or e
+            if n == len(tentativas) - 1:
+                raise primeiro_erro
+            log(f"O YouTube recusou, tentando de outro jeito ({n + 1}/{len(tentativas) - 1})...")
     abr = info.get("abr")
     log(f"Baixado ({info.get('acodec', '?')}, {abr:.0f} kbps)" if abr else "Baixado.")
     return p
+
+
+def para_mp3(src, log):
+    """Converte o audio baixado em MP3 (abre em qualquer lugar) e apaga o original. Retorna o caminho do MP3."""
+    destino = os.path.splitext(src)[0] + ".mp3"
+    if os.path.abspath(destino) == os.path.abspath(src):
+        return src
+    log("Convertendo para MP3...")
+    subprocess.run([_ffmpeg(), "-y", "-i", src, "-vn", "-c:a", "libmp3lame", "-q:a", "0", destino],
+                   capture_output=True, check=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    try:
+        os.remove(src)
+    except OSError:
+        pass
+    return destino
 
 
 def separar(src, log):

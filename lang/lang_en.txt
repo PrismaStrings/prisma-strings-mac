@@ -462,3 +462,10 @@ countries: us gb
 "O que mudou" = "What's new"
 "Achou um defeito? Fale com a gente" = "Found a bug? Contact us"
 "Abre o seu e-mail para escrever para sos@prismastrings.com" = "Opens your e-mail to write to sos@prismastrings.com"
+
+"So baixar (MP3)" = "Just download (MP3)"
+"Baixa a musica do link para separar aqui embaixo." = "Downloads the song from the link so you can separate it below."
+"So baixa a musica em MP3, sem separar e sem bip. Fica na pasta Downloads > Musicas do YouTube." = "Just downloads the song as MP3, no separation and no beeps. It goes to Downloads > Musicas do YouTube."
+"Pronto! MP3 salvo em Downloads > Musicas do YouTube." = "Done! MP3 saved in Downloads > Musicas do YouTube."
+"Convertendo para MP3..." = "Converting to MP3..."
+"O YouTube recusou, tentando de outro jeito (%1)..." = "YouTube refused, trying another way (%1)..."
