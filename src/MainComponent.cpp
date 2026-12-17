@@ -127,6 +127,9 @@ MainComponent::MainComponent (bool demo) : demoMode (demo)
     juce::ignoreUnused (ms);
     btnClear.onClick = [this] { engine.clearTake(); };
     btnExport.onClick = [this] { exportMix(); };
+    addChildComponent (exportPanel);
+    exportPanel.onRangeChanged = [this] (juce::int64 a, juce::int64 b) { wave.setSelection (a, b); };
+    exportPanel.onExport = [this] (ExportPanel::Mode m, juce::int64 de, juce::int64 ate, bool mp3) { runExport (m, de, ate, mp3); };
     btnExportDI.onClick = [this] { exportDI(); };
     btnFit.onClick = [this] { wave.zoomToFit(); };
     btnNAM.onClick = [this] { loadNAM(); };
@@ -175,6 +178,7 @@ MainComponent::MainComponent (bool demo) : demoMode (demo)
     btnMetroOnly.onClick = [this] { askMetronomeOnly(); };
     // ---- afinador ----
     addChildComponent (tuner);
+    tuner.setStorage (props.getUserSettings());
     tuner.onClose = [this] { btnTuner.setToggleState (false, juce::dontSendNotification); };
     addAndMakeVisible (btnTuner);
     btnTuner.setClickingTogglesState (true);
@@ -630,43 +634,147 @@ void MainComponent::autosaveDI()
 
 void MainComponent::exportMix()
 {
-    // sem gravacao, sai so a musica (com as faixas como estao no mixer): sem o "com meu instrumento" no nome
-    const bool temGravacao = ! engine.getTake().empty();
-    auto def = appFolder ("Exportados").getChildFile ((engine.backingName.isNotEmpty() ? engine.backingName : juce::String ("mix"))
-                                                      + (temGravacao ? " - com meu instrumento.wav" : ".wav"));
-    chooser = std::make_unique<juce::FileChooser> (TRANS ("Exportar mix"), def, "*.wav");
-    chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
-        [this] (const juce::FileChooser& fc)
-        {
-            auto f = fc.getResult();
-            if (f == juce::File()) return;
-            f = f.withFileExtension ("wav");
-            ToneChain off;
-            off.prepare (engine.getSampleRate(), 512);
-            juce::String err;
-            auto* s = props.getUserSettings();
-            if (juce::File m (s->getValue ("nam")); m.existsAsFile()) off.loadModel (m, err);
-            if (juce::File ir (s->getValue ("ir")); ir.existsAsFile()) off.loadIR (ir);
-            off.setParams (engine.liveTone().getParams());
-            off.warmUp (engine.getSampleRate(), 512);
-            const bool ok = engine.exportMix (f, off, err);
-            juce::AlertWindow::showMessageBoxAsync (ok ? juce::MessageBoxIconType::InfoIcon : juce::MessageBoxIconType::WarningIcon,
-                                                    TRANS ("Exportar"), ok ? TRANS ("Pronto:") + "\n" + f.getFullPathName() : err);
-        });
+    exportPanel.setBounds (getLocalBounds());
+    exportPanel.show (ExportPanel::Mode::mix, wave.selStart(), wave.selEnd(), props.getUserSettings()->getBoolValue ("exportMp3", false));
 }
 
 void MainComponent::exportDI()
 {
-    auto def = appFolder ("Gravacoes").getChildFile ("meu som limpo.wav");
-    chooser = std::make_unique<juce::FileChooser> (TRANS ("Salvar som limpo (DI)"), def, "*.wav");
+    if (engine.getTake().empty())
+    {
+        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, TRANS ("Salvar som limpo"),
+                                                TRANS ("Ainda nao tem gravacao para salvar. Grave primeiro (botao Gravar ou tecla R)."));
+        return;
+    }
+    exportPanel.setBounds (getLocalBounds());
+    exportPanel.show (ExportPanel::Mode::di, wave.selStart(), wave.selEnd(), props.getUserSettings()->getBoolValue ("exportMp3", false));
+}
+
+// "2m31s a 4m29s": vai no nome do arquivo quando e so um trecho
+static juce::String nomeDoTrecho (juce::int64 de, juce::int64 ate, double sr)
+{
+    auto t = [sr] (juce::int64 s) { const int x = (int) std::lround ((double) s / sr); return juce::String (x / 60) + "m" + juce::String (x % 60).paddedLeft ('0', 2) + "s"; };
+    return " (" + t (de) + " a " + t (ate) + ")";
+}
+
+void MainComponent::runExport (ExportPanel::Mode m, juce::int64 de, juce::int64 ate, bool mp3)
+{
+    props.getUserSettings()->setValue ("exportMp3", mp3);
+    const bool mix = m == ExportPanel::Mode::mix;
+    const bool temGravacao = ! engine.getTake().empty();
+    // sem gravacao, sai so a musica (com as faixas como estao no mixer): sem o "com meu instrumento" no nome
+    juce::String nome = mix ? (engine.backingName.isNotEmpty() ? engine.backingName : juce::String ("mix")) + (temGravacao ? " - com meu instrumento" : "")
+                            : juce::String ("meu som limpo");
+    if (ate >= 0) nome += nomeDoTrecho (de, ate, engine.getSampleRate());
+    const juce::String ext = mp3 ? "mp3" : "wav";
+    auto def = appFolder (mix ? "Exportados" : "Gravacoes").getChildFile (juce::File::createLegalFileName (nome) + "." + ext);
+    chooser = std::make_unique<juce::FileChooser> (mix ? TRANS ("Exportar mix") : TRANS ("Salvar som limpo (DI)"), def, "*." + ext);
     chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
-        [this] (const juce::FileChooser& fc)
+        [this, mix, de, ate, mp3, ext] (const juce::FileChooser& fc)
         {
             auto f = fc.getResult();
             if (f == juce::File()) return;
+            f = f.withFileExtension (ext);
+            // MP3: primeiro um WAV temporario, depois o mesmo conversor do "So baixar (MP3)"
+            const auto wav = mp3 ? juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("prisma-export", ".wav")
+                                 : f;
             juce::String err;
-            engine.exportDI (f.withFileExtension ("wav"), err);
+            bool ok = false;
+            if (mix)
+            {
+                ToneChain off;
+                off.prepare (engine.getSampleRate(), 512);
+                auto* s = props.getUserSettings();
+                if (juce::File md (s->getValue ("nam")); md.existsAsFile()) off.loadModel (md, err);
+                if (juce::File ir (s->getValue ("ir")); ir.existsAsFile()) off.loadIR (ir);
+                off.setParams (engine.liveTone().getParams());
+                off.warmUp (engine.getSampleRate(), 512);
+                err.clear();
+                ok = engine.exportMix (wav, off, err, de, ate);
+            }
+            else ok = engine.exportDI (wav, err, de, ate);
+
+            auto pronto = [this] (bool good, const juce::File& file, const juce::String& e)
+            {
+                if (good) file.revealToUser();
+                juce::AlertWindow::showMessageBoxAsync (good ? juce::MessageBoxIconType::InfoIcon : juce::MessageBoxIconType::WarningIcon,
+                                                        TRANS ("Exportar"), good ? TRANS ("Pronto:") + "\n" + file.getFullPathName() : e);
+            };
+            if (! ok || ! mp3) { pronto (ok, f, err); return; }
+
+            const auto py = paths::pythonExe(), script = paths::toolsDir().getChildFile ("separador_cli.py");
+            if (! py.existsAsFile() || ! script.existsAsFile())
+            {
+                const auto w = f.withFileExtension ("wav");
+                wav.moveFileTo (w);
+                pronto (false, w, TRANS ("Para salvar em MP3 o Prisma precisa do Separador de Musicas. Salvei em WAV:") + "\n" + w.getFullPathName());
+                return;
+            }
+            engine.busyTitle = TRANS ("Convertendo para MP3...");
+            engine.busyDetail = f.getFileName();
+            engine.busyFraction = 2.0f;
+            juce::Component::SafePointer<MainComponent> safe (this);
+            juce::Thread::launch ([safe, py, script, wav, f, pronto]
+            {
+                juce::ChildProcess p;
+                bool good = p.start (juce::StringArray { py.getFullPathName(), script.getFullPathName(), "mp3", wav.getFullPathName(), f.getFullPathName() },
+                                     juce::ChildProcess::wantStdOut | juce::ChildProcess::wantStdErr);
+                const auto saida = good ? p.readAllProcessOutput() : juce::String();
+                good = good && p.waitForProcessToFinish (180000) && f.existsAsFile() && f.getSize() > 0 && saida.contains ("FIM");
+                wav.deleteFile();
+                juce::MessageManager::callAsync ([safe, good, f, pronto, saida]
+                {
+                    if (safe == nullptr) return;
+                    safe->engine.busyFraction = -1.0f;
+                    pronto (good, f, TRANS ("Nao consegui converter para MP3.") + "\n" + saida.trim().getLastCharacters (300));
+                });
+            });
         });
+}
+
+void MainComponent::testExport (double de, double ate, const juce::File& out, bool mp3, bool di)
+{
+    const double sr = engine.getSampleRate();
+    const auto a = (juce::int64) (de * sr), b = ate > de ? (juce::int64) (ate * sr) : (juce::int64) -1;
+    if (b > a) wave.setSelection (a, b);
+    const auto wav = out.withFileExtension ("wav");
+    juce::String err;
+    bool ok;
+    if (di) ok = engine.exportDI (wav, err, a, b);
+    else
+    {
+        ToneChain off;
+        off.prepare (sr, 512);
+        off.setParams (engine.liveTone().getParams());
+        off.warmUp (sr, 512);
+        ok = engine.exportMix (wav, off, err, a, b);
+    }
+    juce::String log = (ok ? "OK " : "ERRO " + err + " ") + wav.getFullPathName() + "\n";
+    if (ok && mp3)
+    {
+        juce::ChildProcess p;
+        const auto mp = out.withFileExtension ("mp3");
+        p.start (juce::StringArray { paths::pythonExe().getFullPathName(), paths::toolsDir().getChildFile ("separador_cli.py").getFullPathName(),
+                                     "mp3", wav.getFullPathName(), mp.getFullPathName() }, juce::ChildProcess::wantStdOut | juce::ChildProcess::wantStdErr);
+        log += p.readAllProcessOutput() + "\n";
+    }
+    out.withFileExtension ("txt").replaceWithText (log);
+    if (di) exportDI(); else exportMix();
+}
+
+void MainComponent::markInOut (bool inicio)
+{
+    const double sr = engine.getSampleRate();
+    const auto total = engine.getContentLengthSamples();
+    if (total <= 0) return;
+    const auto p = juce::jlimit ((juce::int64) 0, total, (juce::int64) ((engine.isPlaying() ? engine.getPositionSeconds() : engine.cursorSec) * sr));
+    juce::int64 a = wave.hasSelection() ? wave.selStart() : 0, b = wave.hasSelection() ? wave.selEnd() : total;
+    if (inicio) { a = p; if (b <= a) b = total; }
+    else        { b = p; if (b <= a) a = 0; }
+    if (b <= a) return;
+    wave.setSelection (a, b);
+    lblStatus.setText (tr ("Trecho: de %1 ate %2. Exportar mix agora oferece salvar so esse trecho.",
+                           ExportPanel::fmt ((double) a / sr), ExportPanel::fmt ((double) b / sr)), juce::dontSendNotification);
 }
 
 void MainComponent::updateButtons()
@@ -723,6 +831,12 @@ bool MainComponent::keyPressed (const juce::KeyPress& k)
 {
     if (k == juce::KeyPress::spaceKey) { btnPlay.triggerClick(); return true; }
     if (k.getTextCharacter() == 'r' || k.getTextCharacter() == 'R') { btnRec.triggerClick(); return true; }
+    if (! k.getModifiers().isAnyModifierKeyDown())
+    {
+        const auto c = k.getTextCharacter();
+        if (c == 'i' || c == 'I') { markInOut (true);  return true; }
+        if (c == 'o' || c == 'O') { markInOut (false); return true; }
+    }
     if (k == juce::KeyPress::deleteKey || k == juce::KeyPress::backspaceKey) { btnErase.triggerClick(); return true; }
     if (k == juce::KeyPress ('z', juce::ModifierKeys::ctrlModifier, 0)) { btnUndo.triggerClick(); return true; }
     if (k == juce::KeyPress::homeKey) { btnHome.triggerClick(); return true; }
@@ -797,6 +911,7 @@ void MainComponent::resized()
 {
     sepPanel.setBounds (getLocalBounds());
     medley.setBounds (getLocalBounds());
+    exportPanel.setBounds (getLocalBounds());
     placeUpdateBanner();
     auto r = getLocalBounds().reduced (12);
     auto top = r.removeFromTop (72);
@@ -986,8 +1101,8 @@ void MainComponent::setupTooltips()
     btnRight.setTooltip (TRANS ("Atrasa a gravacao 1 milissegundo."));
     btnFit.setTooltip (TRANS ("Mostra a musica inteira. Roda do mouse = zoom ate cada amostra; Shift + roda = rolar."));
     btnClear.setTooltip (TRANS ("Apaga toda a gravacao (da para desfazer)."));
-    btnExport.setTooltip (TRANS ("Salva um WAV com a musica + o seu instrumento com o timbre."));
-    btnExportDI.setTooltip (TRANS ("Salva so o som limpo do seu instrumento (para usar em outros programas)."));
+    btnExport.setTooltip (TRANS ("Salva a musica + o seu instrumento com o timbre, inteira ou so um trecho, em WAV ou MP3."));
+    btnExportDI.setTooltip (TRANS ("Salva so o som limpo do seu instrumento (para usar em outros programas), inteiro ou so um trecho."));
     sldBacking.setTooltip (TRANS ("Volume da musica de fundo."));
     btnNAM.setTooltip (TRANS ("Escolha o amplificador (captura NAM). Ja vem alguns na pasta \"De fabrica\"; baixe mais em \"Mais timbres...\"."));
     btnIR.setTooltip (TRANS ("Escolha a caixa do amplificador (arquivo IR .wav)."));

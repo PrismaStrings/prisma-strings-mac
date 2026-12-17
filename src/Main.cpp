@@ -38,7 +38,7 @@ static void maximizarJanela (juce::Component& j)
 }
 #endif
 
-// Tela de abertura: logo + "carregando" em arco-iris (~7 s com o Pix ao lado; clique pula).
+// Tela de abertura: logo + "carregando" em arco-iris (3 s fixos com o Pix ao lado).
 class SplashWindow : public juce::Component, private juce::Timer
 {
 public:
@@ -116,10 +116,9 @@ private:
             cb();   // cria a janela principal (e apaga esta tela)
         }
     }
-    void mouseDown (const juce::MouseEvent&) override { start = juce::Time::getMillisecondCounterHiRes() - durationMs; }   // clique pula a abertura
     juce::Image logo;
     double start = 0;
-    const double durationMs = pix::enabled() ? 7000.0 : 3000.0;
+    const double durationMs = 3000.0;   // 3 s fixos, sem pular no clique (pedido do dono, 17/12/2026; antes eram 7 s com o Pix)
     std::function<void()> onDone;
 };
 
@@ -240,7 +239,7 @@ public:
                     snapMergeA = p[1].getIntValue(); snapMergeB = opt.startsWith ("juntar") ? p[2].getIntValue() : -1;
                     if (p.size() >= 5) { snapMerge2A = p[3].getIntValue(); snapMerge2B = p[4].getIntValue(); }   // segunda juncao seguida
                 }
-                snapInstr = (snapSep || snapMedley || snapMergeA >= 0 || opt.startsWith ("metro") || opt.startsWith ("render") || opt == "afinador" || opt == "sobre" || opt == "doar" || opt.startsWith ("versao") || opt == "estudo") ? -1 : opt.containsChar (':') ? opt.fromFirstOccurrenceOf (":", false, false).getIntValue() : (opt.isNotEmpty() ? 0 : -1);
+                snapInstr = (snapSep || snapMedley || snapMergeA >= 0 || opt.startsWith ("metro") || opt.startsWith ("render") || opt.startsWith ("exportar") || opt.startsWith ("nota") || opt == "afinador" || opt == "sobre" || opt == "doar" || opt.startsWith ("versao") || opt == "estudo") ? -1 : opt.containsChar (':') ? opt.fromFirstOccurrenceOf (":", false, false).getIntValue() : (opt.isNotEmpty() ? 0 : -1);
                 juce::Timer::callAfterDelay (300, [this, mc, out, t0] { waitAndSnap (mc, out, t0); });
             }
             return;
@@ -287,6 +286,11 @@ public:
         if (snapOpt.startsWith ("render")) { auto p = juce::StringArray::fromTokens (snapOpt, ":", ""); snapOpt.clear();   // "render:0.75:30:8[:la:lb]"
                                              mc->testRender (p[1].getFloatValue(), p[2].getDoubleValue(), p[3].getDoubleValue(), out.withFileExtension ("wav"),
                                                              p[4].getDoubleValue(), p[5].getDoubleValue()); }
+        if (snapOpt.startsWith ("nota:")) { const float hz = snapOpt.fromFirstOccurrenceOf (":", false, false).getFloatValue(); snapOpt.clear();   // "nota:432"
+                                            mc->testTone (hz, out.withFileExtension ("wav")); }
+        if (snapOpt.startsWith ("exportar")) { auto p = juce::StringArray::fromTokens (snapOpt, ":", ""); snapOpt.clear();   // "exportar:de:ate[:mp3][:di]"
+                                               mc->testExport (p[1].getDoubleValue(), p[2].getDoubleValue(), out, p.contains ("mp3"), p.contains ("di"));
+                                               juce::Timer::callAfterDelay (500, [this, mc, out, t0] { waitAndSnap (mc, out, t0); }); return; }
         if (snapOpt.startsWith ("metro")) { auto p = juce::StringArray::fromTokens (snapOpt, ":", ""); snapOpt.clear();   // "metro:96:3"
                                             mc->testMetronomeOnly (p[1].getDoubleValue(), p[2].getIntValue());
                                             juce::Timer::callAfterDelay (400, [this, mc, out, t0] { waitAndSnap (mc, out, t0); }); return; }

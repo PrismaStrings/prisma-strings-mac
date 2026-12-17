@@ -16,15 +16,50 @@ public:
         addAndMakeVisible (btnClose);
         btnClose.onClick = [this] { setVisible (false); if (onClose) onClose(); };
         btnClose.setTooltip (TRANS ("Fechar o afinador"));
+        // frequencia de referencia (La): 440 Hz e o padrao; tem quem afine em 432, 442, 415...
+        for (auto* bt : { &btnMenos, &btnMais }) { addAndMakeVisible (bt); bt->setRepeatSpeed (400, 70); }
+        btnMenos.onClick = [this] { setRef (ref - 1.0); };
+        btnMais.onClick  = [this] { setRef (ref + 1.0); };
+        // a frequencia tambem se digita (ex.: 420 + Enter); "Padrao" volta sempre para 440
+        addAndMakeVisible (lblLa); addAndMakeVisible (lblHz); addAndMakeVisible (edRef); addAndMakeVisible (btnPadrao);
+        lblLa.setJustificationType (juce::Justification::centredRight);
+        edRef.setJustification (juce::Justification::centred);
+        edRef.setInputRestrictions (5, "0123456789.,");
+        edRef.setSelectAllWhenFocused (true);
+        edRef.onReturnKey = [this] { aplicarDigitado(); unfocusAllComponents(); };
+        edRef.onFocusLost = [this] { aplicarDigitado(); };
+        edRef.onEscapeKey = [this] { updateRefText(); unfocusAllComponents(); };
+        btnPadrao.onClick = [this] { setRef (440.0); };
+        // toca a nota La na frequencia escolhida, para afinar de ouvido
+        addAndMakeVisible (btnTocar);
+        btnTocar.onClick = [this] { setTocando (eng.refToneHz.load() <= 0.0f); };
+        btnTocar.setTooltip (TRANS ("Toca a nota La na frequencia escolhida, para afinar de ouvido. Clique de novo para parar."));
+        btnMenos.setTooltip (TRANS ("Frequencia de referencia do La: abaixa 1 Hz (segure para ir mais rapido)."));
+        btnMais.setTooltip (TRANS ("Frequencia de referencia do La: sobe 1 Hz (segure para ir mais rapido)."));
+        edRef.setTooltip (TRANS ("Digite a frequencia do La (de 400 a 480) e aperte Enter."));
+        btnPadrao.setTooltip (TRANS ("Volta para 440 Hz, o padrao."));
+        updateRefText();
     }
     std::function<void()> onClose;
+    void setStorage (juce::PropertySet* s) { store = s; if (store) ref = juce::jlimit (kRefMin, kRefMax, store->getDoubleValue ("afinadorLa", 440.0)); updateRefText(); }
 
     void visibilityChanged() override
     {
         if (isVisible()) { hist.clear(); freq = 0; startTimerHz (25); }
-        else stopTimer();
+        else { stopTimer(); setTocando (false); }
     }
-    void resized() override { btnClose.setBounds (getWidth() - 40, 10, 30, 26); }
+    void resized() override
+    {
+        btnClose.setBounds (getWidth() - 40, 10, 30, 26);
+        auto r = juce::Rectangle<int> (getWidth() - 40 - 8 - 250, 10, 250, 26);
+        btnPadrao.setBounds (r.removeFromRight (66)); r.removeFromRight (6);
+        btnMais.setBounds (r.removeFromRight (26)); r.removeFromRight (3);
+        lblHz.setBounds (r.removeFromRight (24));
+        edRef.setBounds (r.removeFromRight (46));
+        lblLa.setBounds (r.removeFromRight (36)); r.removeFromRight (3);
+        btnMenos.setBounds (r.removeFromRight (26));
+        btnTocar.setBounds (getWidth() / 2 - 80, getHeight() - 38, 160, 28);
+    }
 
     void paint (juce::Graphics& g) override
     {
@@ -49,7 +84,7 @@ public:
             g.drawText (TRANS ("(usa a mesma entrada da gravacao)"), area.removeFromTop (20), juce::Justification::centred);
             return;
         }
-        const double midi = 69.0 + 12.0 * std::log2 (freq / 440.0);
+        const double midi = 69.0 + 12.0 * std::log2 (freq / ref);
         const int note = (int) std::lround (midi);
         const double cents = (midi - note) * 100.0;
         static const char* names[] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
@@ -92,6 +127,38 @@ private:
     std::vector<double> hist;
     double freq = 0;
     juce::TextButton btnClose { "X" };
+    static constexpr double kRefMin = 400.0, kRefMax = 480.0;
+    double ref = 440.0;
+    juce::PropertySet* store = nullptr;
+    juce::TextButton btnMenos { "-" }, btnMais { "+" }, btnPadrao { TRANS ("Padrao") };
+    juce::Label lblLa, lblHz { {}, "Hz" };
+    juce::TextEditor edRef;
+    juce::TextButton btnTocar;
+    void setTocando (bool on)
+    {
+        eng.refToneHz = on ? (float) ref : 0.0f;
+        btnTocar.setButtonText (on ? TRANS ("Parar a nota") : TRANS ("Tocar") + " " + i18n::noteName (9) + " (" + juce::String ((int) std::lround (ref)) + " Hz)");
+        btnTocar.setColour (juce::TextButton::buttonColourId, on ? juce::Colour (0xff1f7a34) : juce::Colour (0xff2a2545));
+    }
+    void updateRefText()
+    {
+        lblLa.setText (i18n::noteName (9) + " =", juce::dontSendNotification);
+        setTocando (eng.refToneHz.load() > 0.0f);
+        edRef.setText (juce::String ((int) std::lround (ref)), false);
+    }
+    void aplicarDigitado()
+    {
+        const double v = edRef.getText().replaceCharacter (',', '.').getDoubleValue();
+        if (v > 0) setRef (v); else updateRefText();
+    }
+    void setRef (double v)
+    {
+        ref = juce::jlimit (kRefMin, kRefMax, std::round (v));
+        if (store) store->setValue ("afinadorLa", ref);
+        if (eng.refToneHz.load() > 0.0f) eng.refToneHz = (float) ref;   // tocando: a nota acompanha
+        updateRefText();
+        repaint();
+    }
 
     void timerCallback() override
     {

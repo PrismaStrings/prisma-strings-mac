@@ -9,6 +9,7 @@
 #include "FretboardView.h"
 #include "SeparatorPanel.h"
 #include "MedleyPanel.h"
+#include "ExportPanel.h"
 #include "TunerView.h"
 #include "AboutView.h"
 #include "Update.h"
@@ -57,6 +58,9 @@ private:
     FretboardView fret { engine };
     SeparatorPanel sepPanel;   // Baixar / Separar, dentro do Prisma
     MedleyPanel medley;        // trechos de varias musicas numa so
+    ExportPanel exportPanel { engine };   // exportar inteira ou so um trecho, WAV ou MP3
+    void runExport (ExportPanel::Mode m, juce::int64 de, juce::int64 ate, bool mp3);
+    void markInOut (bool inicio);   // teclas I e O: inicio/fim do trecho onde a musica esta
     juce::TextButton btnMedley { TRANS ("Medley") };
     juce::TextButton btnMetroOnly { TRANS ("So metronomo") };   // tocar/gravar so com o clique, sem musica
     // estudo: afinador, repetir trecho e velocidade
@@ -143,6 +147,8 @@ public:
     void testShowTuner() { btnTuner.setToggleState (true, juce::sendNotificationSync); }
     void testShowAbout() { installFactoryTones(); showAbout(); }
     void testShowDonate() { showDonate(); }
+    // teste da exportacao de trecho: marca o trecho, abre a janela e grava o arquivo (WAV e, se pedir, MP3)
+    void testExport (double de, double ate, const juce::File& out, bool mp3, bool di);
     void testShowUpdate (const juce::String& v) { showUpdate ({ v, update::kPage }); }   // a foto "sobre" tambem testa a copia dos timbres de fabrica
     void testMetronomeOnly (double bpm, int bpb) { startMetronomeOnly (bpm, bpb, 4); }
     // teste: grava num WAV "segs" segundos tocando a partir de "from" na velocidade "spd" (com repeticao opcional a-b)
@@ -168,6 +174,29 @@ public:
         juce::WavAudioFormat wav;
         std::unique_ptr<juce::OutputStream> os (out.createOutputStream().release());
         if (auto w = wav.createWriterFor (os, juce::AudioFormatWriterOptions().withSampleRate (sr).withNumChannels (2).withBitsPerSample (16)))
+            w->writeFromAudioSampleBuffer (o, 0, total);
+    }
+    // teste da nota do afinador: grava 2 s da saida (musica parada) com a nota ligada
+    void testTone (float hz, const juce::File& out)
+    {
+        devices.closeAudioDevice();
+        engine.prepareOffline();
+        engine.metronomeOn = false; engine.monitorOn = false;
+        engine.refToneHz = hz;
+        const double sr = engine.getSampleRate();
+        const int blk = 480, total = (int) (2.0 * sr);
+        juce::AudioBuffer<float> o (1, total), tmp (2, blk);
+        for (int done = 0; done < total; done += blk)
+        {
+            float* outs[2] = { tmp.getWritePointer (0), tmp.getWritePointer (1) };
+            engine.audioDeviceIOCallbackWithContext (nullptr, 0, outs, 2, blk, {});
+            o.copyFrom (0, done, tmp, 0, 0, juce::jmin (blk, total - done));
+        }
+        engine.refToneHz = 0.0f;
+        out.deleteFile();
+        juce::WavAudioFormat wav;
+        std::unique_ptr<juce::OutputStream> os (out.createOutputStream().release());
+        if (auto w = wav.createWriterFor (os, juce::AudioFormatWriterOptions().withSampleRate (sr).withNumChannels (1).withBitsPerSample (24)))
             w->writeFromAudioSampleBuffer (o, 0, total);
     }
     void testShowMedley() { medley.setBounds (getLocalBounds()); medley.show(); }

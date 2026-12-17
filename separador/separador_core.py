@@ -140,6 +140,13 @@ def para_mp3(src, log):
     return destino
 
 
+def wav_para_mp3(src, destino):
+    """Exportar do Prisma em MP3: converte o WAV exportado (mesma qualidade do So baixar). Nao apaga o WAV."""
+    subprocess.run([_ffmpeg(), "-y", "-i", src, "-vn", "-c:a", "libmp3lame", "-q:a", "0", destino],
+                   capture_output=True, check=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    return destino
+
+
 def separar(src, log):
     """Separa em 6 faixas (ou reaproveita se ja foi separada). Retorna {stem: caminho}."""
     files = arquivos_stems(src)

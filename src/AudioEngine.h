@@ -60,6 +60,7 @@ public:
     std::atomic<juce::int64> loopA { 0 }, loopB { 0 };
     std::atomic<float> speed { 1.0f };             // 1 = normal; 0,5 = metade (sem mudar o tom)
     void copyRecentInput (float* dst, int n) const;   // afinador
+    std::atomic<float> refToneHz { 0.0f };           // afinador: toca a nota de referencia (0 = desligado)
     void prepareOffline() { mono.allocate (4096, true); tone.prepare (sr, 4096); }   // testes sem placa de som
 
     ToneChain& liveTone() { return tone; }
@@ -71,8 +72,9 @@ public:
     void clearTake();
 
     // exportacao (offline, com outra copia da cadeia de timbre)
-    bool exportMix (const juce::File& out, ToneChain& offlineTone, juce::String& err);
-    bool exportDI (const juce::File& out, juce::String& err);
+    // de/ate em amostras; ate < 0 = ate o fim. Trecho: entra e sai suave (10 ms) para nao estalar.
+    bool exportMix (const juce::File& out, ToneChain& offlineTone, juce::String& err, juce::int64 de = 0, juce::int64 ate = -1);
+    bool exportDI (const juce::File& out, juce::String& err, juce::int64 de = 0, juce::int64 ate = -1);
 
     // dados para desenhar
     const juce::AudioBuffer<float>& getBacking() const { return backing; }
@@ -142,6 +144,8 @@ private:
     std::atomic<bool> playing { false }, recording { false };
     std::atomic<juce::int64> pos { 0 };
     juce::int64 recStart = 0, recWritten = 0;
+    double tonePhase = 0.0, toneHzNow = 440.0;   // nota de referencia do afinador (so na thread de audio)
+    float toneAmp = 0.0f;
     ToneChain tone;
     juce::AudioFormatManager formats;
     juce::SpinLock dataLock;

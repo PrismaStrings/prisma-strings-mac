@@ -561,6 +561,19 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* in, int 
                 l += c; r += c;
             }
         }
+        // afinador: nota de referencia (entra e sai suave, sem estalo)
+        {
+            const float hz = refToneHz.load();
+            if (hz > 0.0f) toneHzNow = hz;
+            toneAmp += ((hz > 0.0f ? 0.25f : 0.0f) - toneAmp) * (float) (1.0 / (0.02 * sr));
+            if (toneAmp > 1.0e-4f)
+            {
+                tonePhase += juce::MathConstants<double>::twoPi * toneHzNow / sr;
+                if (tonePhase > juce::MathConstants<double>::twoPi) tonePhase -= juce::MathConstants<double>::twoPi;
+                const float v = toneAmp * (float) (0.8 * std::sin (tonePhase) + 0.2 * std::sin (2.0 * tonePhase));
+                l += v; r += v;
+            }
+        }
         if (numOut > 0 && out[0]) out[0][i] = l;
         if (numOut > 1 && out[1]) out[1][i] = r;
         op = juce::jmax (op, std::abs (l), std::abs (r));
@@ -591,45 +604,78 @@ static bool writeWav (const juce::File& f, const juce::AudioBuffer<float>& b, do
     return true;
 }
 
-bool AudioEngine::exportDI (const juce::File& out, juce::String& err)
+// trecho [de, ate) dentro de [0, total); devolve falso se nao sobrar nada
+static bool clampRange (juce::int64& de, juce::int64& ate, juce::int64 total)
 {
-    juce::AudioBuffer<float> b (1, (int) take.size());
-    std::copy (take.begin(), take.end(), b.getWritePointer (0));
+    if (ate < 0 || ate > total) ate = total;
+    de = juce::jlimit ((juce::int64) 0, total, de);
+    return ate > de;
+}
+
+// entrada/saida suave quando o arquivo nao comeca/termina onde a musica comeca/termina
+static void fadeEdges (juce::AudioBuffer<float>& b, double sr, bool fadeIn, bool fadeOut)
+{
+    const int n = juce::jmin (b.getNumSamples() / 2, (int) (sr * 0.010));
+    if (n <= 1) return;
+    for (int c = 0; c < b.getNumChannels(); ++c)
+    {
+        if (fadeIn)  b.applyGainRamp (c, 0, n, 0.0f, 1.0f);
+        if (fadeOut) b.applyGainRamp (c, b.getNumSamples() - n, n, 1.0f, 0.0f);
+    }
+}
+
+bool AudioEngine::exportDI (const juce::File& out, juce::String& err, juce::int64 de, juce::int64 ate)
+{
+    const auto total = (juce::int64) take.size();
+    if (! clampRange (de, ate, total)) { err = TRANS ("Nada para exportar nesse trecho."); return false; }
+    juce::AudioBuffer<float> b (1, (int) (ate - de));
+    std::copy (take.begin() + (std::ptrdiff_t) de, take.begin() + (std::ptrdiff_t) ate, b.getWritePointer (0));
+    fadeEdges (b, sr, de > 0, ate < total);
     return writeWav (out, b, sr, err);
 }
 
-bool AudioEngine::exportMix (const juce::File& out, ToneChain& t, juce::String& err)
+bool AudioEngine::exportMix (const juce::File& out, ToneChain& t, juce::String& err, juce::int64 de, juce::int64 ate)
 {
-    const int len = (int) getContentLengthSamples();
+    const auto total = getContentLengthSamples();
+    if (! clampRange (de, ate, total)) { err = TRANS ("Nada para exportar nesse trecho."); return false; }
+    const int len = (int) (ate - de);
     juce::AudioBuffer<float> b (2, len);
     b.clear();
     const int blk = 512;
     t.prepare (sr, blk);
     std::vector<float> tmp (blk);
+    auto takeAt = [this] (juce::int64 i) { return (size_t) i < take.size() ? take[(size_t) i] : 0.0f; };
+    // o amp "esquenta" com o meio segundo antes do trecho (o som do inicio fica igual ao da musica inteira)
+    for (juce::int64 s = juce::jmax ((juce::int64) 0, de - (juce::int64) (sr * 0.5)); s < de; s += blk)
+    {
+        const int k = (int) juce::jmin ((juce::int64) blk, de - s);
+        for (int i = 0; i < k; ++i) tmp[(size_t) i] = takeAt (s + i);
+        t.process (tmp.data(), k);
+    }
     const float bg = juce::Decibels::decibelsToGain (backingGainDb.load());
     for (int s = 0; s < len; s += blk)
     {
         const int k = juce::jmin (blk, len - s);
-        for (int i = 0; i < k; ++i)
-            tmp[(size_t) i] = (size_t) (s + i) < take.size() ? take[(size_t) (s + i)] : 0.0f;
+        for (int i = 0; i < k; ++i) tmp[(size_t) i] = takeAt (de + s + i);
         t.process (tmp.data(), k);
         for (int i = 0; i < k; ++i)
         {
+            const juce::int64 g = de + s + i;   // posicao na musica
             float l = tmp[(size_t) i], r = tmp[(size_t) i];
             if (! stems.empty())
             {
                 for (auto& st : stems)
-                    if (! st->mute && s + i < st->len)
+                    if (! st->mute && g < st->len)
                     {
-                        const float g = bg * st->gain.load() * (1.0f / 32767.0f);
-                        l += g * st->lr[(size_t) (s + i) * 2];
-                        r += g * st->lr[(size_t) (s + i) * 2 + 1];
+                        const float gn = bg * st->gain.load() * (1.0f / 32767.0f);
+                        l += gn * st->lr[(size_t) g * 2];
+                        r += gn * st->lr[(size_t) g * 2 + 1];
                     }
             }
-            else if (s + i < backing.getNumSamples())
+            else if (g < backing.getNumSamples())
             {
-                l += bg * backing.getSample (0, s + i);
-                r += bg * backing.getSample (1, s + i);
+                l += bg * backing.getSample (0, (int) g);
+                r += bg * backing.getSample (1, (int) g);
             }
             b.setSample (0, s + i, l);
             b.setSample (1, s + i, r);
@@ -637,5 +683,6 @@ bool AudioEngine::exportMix (const juce::File& out, ToneChain& t, juce::String& 
     }
     const float pk = b.getMagnitude (0, len);
     if (pk > 0.99f) b.applyGain (0.99f / pk);
+    fadeEdges (b, sr, de > 0, ate < total);
     return writeWav (out, b, sr, err);
 }
